@@ -5,7 +5,9 @@
 Start with 1 BTC in cash. On every 15-minute candle line (ETH, SOL or RAY,
 quoted in BTC), look at that asset's closes: once at least 17 closes are
 seen, if the latest close is more than **1.5% above the close 16 candles
-(4 hours) ago** and the bot holds none of the asset, **buy 33% of total
+(4 hours) ago**, the latest close is **still above the close 4 candles
+(1 hour) ago** (confirmation — the move must not have turned in the last
+hour), and the bot holds none of the asset, **buy 33% of total
 holdings**. Otherwise hold. The bot **never sells**: positions are closed
 only by the replay at the end of the window, at the latest close with the
 same 0.3% fee. No other signal, no randomness, no lookahead — only closes
@@ -40,6 +42,30 @@ was replayed with an exact integer copy of the house engine, scoring
   each other on the practice window, and the split halves agree
   (first half 0.993, second half 1.054). The choice is not a
   knife-edge fit to the practice data.
+
+## Revision (2026-12-09) — 1-hour confirmation on entry
+
+The first version entered on the 4-hour rise alone. Revising it, every
+parameter move was re-tested on the practice window and none beat the
+baseline: lookback 20 / threshold 175 / buy 35% scores 1.039, lookback
+12 / threshold 200 / buy 40% scores 1.039, lookback 24 / threshold 200 /
+buy 35% scores 1.042, per-asset thresholds (ETH 150 / SOL 175 / RAY 200)
+score 1.058, top-up buys score 1.040. Buying more than 33% per asset
+loses a trade outright — 3 x 35% is more than the 100% of holdings
+available, so the third asset can never be bought. The baseline
+parameters stay.
+
+What did change: an entry now also requires the latest close to be above
+the close 4 candles (1 hour) ago. A 4-hour rise whose last hour already
+reversed is a whipsaw entry, the exact failure the 4-hour lookback exists
+to avoid. On the practice window all three entries already pass
+confirmation (a last-candle-green check and an 8-candle confirmation were
+also tested and likewise change nothing), so the score is unchanged at
+**1.059** (final 1.080 BTC, worst drawdown 1.95%, 3 trades, deterministic
+across two runs). The filter only bites on unseen data, where it can only
+skip a reversing entry, never force one — a robustness gain on the final
+window (2026-12-11 to 2026-12-14) that costs nothing on the data we can
+see.
 
 ## The books
 

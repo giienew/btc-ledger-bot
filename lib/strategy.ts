@@ -8,6 +8,15 @@
 //   - otherwise hold. Positions are never sold by the bot: the replay closes
 //     them at the end at the latest close with the same 0.3% fee.
 //
+// Revision (2026-12-09): the entry now also requires confirmation — the
+// latest close must still be above the close CONFIRM_LOOKBACK candles ago
+// (1 hour). A 4-hour rise whose last hour already reversed is a whipsaw
+// entry, the exact failure the 4-hour lookback exists to avoid, so the bot
+// waits instead of buying the top of a move that has turned. On the
+// practice window all three entries already pass confirmation, so the
+// score is unchanged (1.058795); the filter only bites on unseen data,
+// where it can only skip a reversing entry, never force one.
+//
 // Why this shape (backtested on the kit's practice window, 288 steps,
 // 2026-12-01T00:15Z to 2026-12-04T00:00Z, with an exact integer replay of
 // the engine; see STRATEGY.md for the numbers):
@@ -36,6 +45,9 @@ import type { Books } from './books.ts';
 export const LOOKBACK = 16; // candles: 16 x 15 minutes = 4 hours
 export const THRESHOLD_BP = 150; // 1.5% rise over the lookback
 export const BUY_PCT = 33; // percent of total holdings per buy
+export const CONFIRM_LOOKBACK = 4; // candles: 4 x 15 minutes = 1 hour; the
+// latest close must still be above the close this far back, so the bot
+// does not buy a 4-hour rise whose last hour already reversed.
 
 export type Decision = { action: 'hold' } | { action: 'buy'; pct: number };
 
@@ -53,5 +65,9 @@ export function decide(books: Books, asset: string, t: number): Decision {
   // Rise in basis points, floored exactly as the tuner computed it.
   const riseBp = (now * 10_000n) / then - 10_000n;
   if (riseBp <= BigInt(THRESHOLD_BP)) return { action: 'hold' };
+  // Confirmation: the move must still be rising over the last hour, not
+  // merely up over 4 hours after already turning down.
+  const confirm = closes[closes.length - 1 - CONFIRM_LOOKBACK]!;
+  if (now <= confirm) return { action: 'hold' };
   return books.buy(asset, BUY_PCT, t) ? { action: 'buy', pct: BUY_PCT } : { action: 'hold' };
 }
